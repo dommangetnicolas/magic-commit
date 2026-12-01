@@ -20,7 +20,7 @@ jobs:
       (github.event.pull_request.merged && startsWith(github.event.pull_request.head.ref, 'release/v'))
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha || github.ref }}
           fetch-depth: 0
