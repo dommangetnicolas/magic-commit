@@ -23,6 +23,8 @@ Each project in the panel shows its branch, changed files, WIP commits and ahead
 
 **Worktrees** are picked up automatically: every linked worktree of a project you've added shows under it, labelled with its branch, with the same buttons. Worktrees appear and disappear as you create and remove them, and clean ones fold behind a "clean worktrees" toggle. Adding a worktree's folder adds its repository instead. A clean worktree can be removed from its `…` menu; its branch is kept.
 
+Projects are sorted by **most recent** activity by default: the newest of the last commit and the latest uncommitted change, across all of a project's worktrees. Switch to sorting by **name** with the ⇅ button at the top of the panel; your choice is remembered. The order is updated when the panel opens and holds while it's open, so rows don't move under your cursor.
+
 The menu bar icon shows how many checkouts (projects and worktrees) have something to commit or push. Statuses refresh when you open the panel, every 60 seconds, and after your Mac wakes.
 
 ## Requirements
