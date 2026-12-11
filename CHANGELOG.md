@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-11
+
 ### Added
 
 - Sort the project list with the ⇅ button at the top of the panel: **Most Recent** (the default, newest commit or uncommitted change first) or **Name**. The choice is remembered, and the order holds while the panel is open ([#9](https://github.com/dommangetnicolas/magic-commit/issues/9)).
@@ -43,7 +45,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - `batch-oco` command-line mode.
 - Launch at login.
 
-[Unreleased]: https://github.com/dommangetnicolas/magic-commit/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/dommangetnicolas/magic-commit/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/dommangetnicolas/magic-commit/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/dommangetnicolas/magic-commit/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/dommangetnicolas/magic-commit/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/dommangetnicolas/magic-commit/releases/tag/v1.0.0
