@@ -9,6 +9,50 @@ struct Project: Identifiable, Codable, Hashable {
     var url: URL { URL(fileURLWithPath: path) }
 }
 
+/// How the panel orders projects.
+enum ProjectSortOrder: String, CaseIterable, Identifiable, Sendable {
+    case recent
+    case name
+
+    static let defaultsKey = "projectSortOrder"
+
+    var id: String { rawValue }
+
+    /// The order picked in the panel (most recent until changed).
+    static var current: ProjectSortOrder {
+        get { UserDefaults.standard.string(forKey: defaultsKey).flatMap(ProjectSortOrder.init) ?? .recent }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: defaultsKey) }
+    }
+
+    var displayName: String {
+        switch self {
+        case .recent: return "Most Recent"
+        case .name: return "Name"
+        }
+    }
+
+    /// Most recent: newest activity first, projects without a date last. Ties and Name: A → Z.
+    func sorted(_ projects: [Project], lastActivity: (Project) -> Date?) -> [Project] {
+        func byName(_ a: Project, _ b: Project) -> Bool {
+            a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+        }
+        switch self {
+        case .name:
+            return projects.sorted(by: byName)
+        case .recent:
+            let dates = Dictionary(projects.map { ($0.id, lastActivity($0)) }, uniquingKeysWith: { a, _ in a })
+            return projects.sorted { a, b in
+                switch (dates[a.id] ?? nil, dates[b.id] ?? nil) {
+                case let (da?, db?) where da != db: return da > db
+                case (.some, nil): return true
+                case (nil, .some): return false
+                default: return byName(a, b)
+                }
+            }
+        }
+    }
+}
+
 enum Activity: Equatable {
     case committing, committingWIP, pushing, removing
     case batch(current: Int, total: Int)
@@ -59,6 +103,8 @@ final class ProjectStore: ObservableObject {
     @Published private(set) var expanded: Set<UUID> = []
     @Published private(set) var isRefreshing = false
     @Published private(set) var lastRefresh: Date?
+    /// While the panel is open the list keeps its order, so rows don't move under the cursor.
+    private var isPanelOpen = false
 
     private let defaultsKey = "projects"
     private var refreshLoop: Task<Void, Never>?
@@ -128,8 +174,28 @@ final class ProjectStore: ObservableObject {
         }
     }
 
-    private func sortProjects() {
-        projects.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    // MARK: Sorting
+
+    /// Newest activity across a project's checkouts (its main working tree and linked worktrees).
+    func lastActivity(of project: Project) -> Date? {
+        checkouts(of: project).compactMap { statuses[$0.path]?.lastActivity }.max()
+    }
+
+    /// Puts the projects in the order picked in the panel.
+    func sortProjects() {
+        let sorted = ProjectSortOrder.current.sorted(projects, lastActivity: lastActivity(of:))
+        if sorted.map(\.id) != projects.map(\.id) { projects = sorted }
+    }
+
+    /// Sorts before the panel is shown, then holds the order until it closes.
+    func panelDidOpen() {
+        sortProjects()
+        isPanelOpen = true
+    }
+
+    func panelDidClose() {
+        isPanelOpen = false
+        sortProjects()
     }
 
     // MARK: Projects
@@ -165,9 +231,9 @@ final class ProjectStore: ObservableObject {
             let project = Project(path: main)
             projects.append(project)
             if isWorktree { expanded.insert(project.id) }
-            sortProjects()
             save()
             await refresh(project)
+            sortProjects()
         }
         if !rejected.isEmpty {
             let alert = NSAlert()
@@ -206,6 +272,7 @@ final class ProjectStore: ObservableObject {
         }
         for (project, snapshot) in results { apply(snapshot, to: project) }
         dropStaleState()
+        if !isPanelOpen { sortProjects() }
         lastRefresh = Date()
     }
 
@@ -215,6 +282,7 @@ final class ProjectStore: ObservableObject {
         let project = projects.first(where: { $0.id == project.id }) ?? project
         apply(await Self.snapshot(of: project), to: project)
         dropStaleState()
+        if !isPanelOpen { sortProjects() }
     }
 
     private nonisolated static func snapshot(of project: Project) async -> Snapshot {
@@ -263,7 +331,6 @@ final class ProjectStore: ObservableObject {
             }
             projects[index].path = main
             expanded.insert(project.id)
-            sortProjects()
             save()
         }
 

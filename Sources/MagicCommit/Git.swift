@@ -31,6 +31,8 @@ struct GitStatus: Equatable {
     var behind = 0
     /// Unpushed commits whose subject starts with "WIP".
     var wipCount = 0
+    /// Newest of the last commit's date and the latest change to an uncommitted file.
+    var lastActivity: Date?
     var error: String?
 
     var hasChanges: Bool { changes > 0 }
@@ -155,6 +157,7 @@ enum Git {
             lines.removeFirst()
         }
         s.changes = lines.count
+        s.lastActivity = await lastActivity(at: path, porcelainLines: lines)
 
         // No upstream: count commits that exist on no remote at all.
         if s.upstream == nil, s.branch != nil {
@@ -174,6 +177,39 @@ enum Git {
             }
         }
         return s
+    }
+
+    /// Newest of HEAD's commit date and the modification date of the changed files.
+    static func lastActivity(at path: String, porcelainLines: [String]) async -> Date? {
+        let log = await Shell.run(["git", "log", "-1", "--format=%ct"], in: path)
+        var latest = log.succeeded
+            ? TimeInterval(log.stdout.trimmingCharacters(in: .whitespacesAndNewlines)).map(Date.init(timeIntervalSince1970:))
+            : nil
+        let root = URL(fileURLWithPath: path)
+        for file in changedPaths(fromPorcelain: porcelainLines).prefix(maxActivityFiles) {
+            let attributes = try? FileManager.default.attributesOfItem(atPath: root.appendingPathComponent(file).path)
+            if let modified = attributes?[.modificationDate] as? Date, latest.map({ modified > $0 }) ?? true {
+                latest = modified
+            }
+        }
+        return latest
+    }
+
+    /// Files stat'ed per checkout to date its uncommitted changes.
+    private static let maxActivityFiles = 500
+
+    /// Paths, relative to the worktree root, of the entries of `git status --porcelain=v1`
+    /// (`XY path`, or `XY old -> new` for renames; quoted when they hold special characters).
+    static func changedPaths(fromPorcelain lines: [String]) -> [String] {
+        lines.compactMap { line in
+            guard line.count > 3 else { return nil }
+            var path = String(line.dropFirst(3))
+            if let arrow = path.range(of: " -> ") { path = String(path[arrow.upperBound...]) }
+            if path.count >= 2, path.hasPrefix("\""), path.hasSuffix("\"") {
+                path = String(path.dropFirst().dropLast())
+            }
+            return path.isEmpty ? nil : path
+        }
     }
 
     static let wipMessage = "WIP"

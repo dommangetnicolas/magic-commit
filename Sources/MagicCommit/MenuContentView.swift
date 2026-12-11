@@ -84,7 +84,11 @@ struct MenuContentView: View {
         // The MenuBarExtra window is reused, so onAppear only fires once.
         // Refresh every time the panel becomes key (i.e. is opened).
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            store.panelDidOpen()
             Task { await store.refreshAll() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+            store.panelDidClose()
         }
     }
 
@@ -118,6 +122,8 @@ struct MenuContentView: View {
             }
             .buttonStyle(IconButtonStyle())
             .help("Refresh")
+
+            SortPicker()
 
             Button {
                 store.promptAddProjects()
@@ -217,6 +223,32 @@ struct MenuContentView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
+    }
+}
+
+// MARK: - Sort order
+
+/// Picks how projects are ordered (most recent activity first, or by name).
+private struct SortPicker: View {
+    @EnvironmentObject private var store: ProjectStore
+    @AppStorage(ProjectSortOrder.defaultsKey) private var order: ProjectSortOrder = .recent
+
+    var body: some View {
+        Menu {
+            Picker("Sort Projects By", selection: $order) {
+                ForEach(ProjectSortOrder.allCases) { Text($0.displayName).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .buttonStyle(IconButtonStyle())
+        .fixedSize()
+        .help("Sort projects by \(order.displayName.lowercased())")
+        .disabled(store.projects.count < 2)
+        .onChange(of: order) { store.sortProjects() }
     }
 }
 

@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Sort the project list with the ⇅ button at the top of the panel: **Most Recent** (the default, newest commit or uncommitted change first) or **Name**. The choice is remembered, and the order holds while the panel is open ([#9](https://github.com/dommangetnicolas/magic-commit/issues/9)).
+
 ## [1.2.0] - 2026-11-20
 
 ### Added
